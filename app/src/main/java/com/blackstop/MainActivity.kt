@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         Shizuku.UserServiceArgs(ComponentName(this, StopService::class.java))
             .daemon(false)
             .processNameSuffix("stop")
-            .debuggable(BuildConfig.DEBUG)
+            .debuggable(true)
             .version(1)
     }
     private val serviceConnection = object : ServiceConnection {
