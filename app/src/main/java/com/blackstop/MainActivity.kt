@@ -2,6 +2,9 @@ package com.blackstop
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.os.IBinder
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -32,9 +35,26 @@ class MainActivity : Activity() {
     )
 
     private lateinit var appRow: LinearLayout
+    private var stopService: IStopService? = null
+    private val userServiceArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(this, StopService::class.java))
+            .daemon(false)
+            .processNameSuffix("stop")
+            .debuggable(BuildConfig.DEBUG)
+            .version(1)
+    }
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            stopService = IStopService.Stub.asInterface(service)
+        }
+        override fun onServiceDisconnected(name: ComponentName?) {
+            stopService = null
+        }
+    }
+    private var serviceBound = false
     private val permissionRequestCode = 7301
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-        if (requestCode == permissionRequestCode && grantResult == PackageManager.PERMISSION_GRANTED) Unit
+        if (requestCode == permissionRequestCode && grantResult == PackageManager.PERMISSION_GRANTED) bindStopService()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,8 +110,9 @@ class MainActivity : Activity() {
         root.addView(keyboard, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         showAppsFor(null)
-        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-            Shizuku.requestPermission(permissionRequestCode)
+        if (Shizuku.pingBinder()) {
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bindStopService()
+            else Shizuku.requestPermission(permissionRequestCode)
         }
     }
 
@@ -197,8 +218,18 @@ class MainActivity : Activity() {
                         .equals(item.title, ignoreCase = true)
                 }.getOrDefault(false)
             } ?: return
+        if (stopService == null) {
+            bindStopService()
+            return
+        }
+        runCatching { stopService?.stopPackage(pkg) }
+    }
+
+    private fun bindStopService() {
+        if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED || serviceBound) return
         runCatching {
-            Shizuku.newProcess(arrayOf("sh", "-c", "am force-stop --user 0 '$pkg'"), null, null)
+            Shizuku.bindUserService(userServiceArgs, serviceConnection)
+            serviceBound = true
         }
     }
 
@@ -206,6 +237,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permissionListener)
+        if (serviceBound) runCatching { Shizuku.unbindUserService(userServiceArgs, serviceConnection, true) }
+        serviceBound = false
+        stopService = null
         super.onDestroy()
     }
 }
