@@ -49,6 +49,9 @@ class MainActivity : Activity() {
         buildScreen()
         Shizuku.addRequestPermissionResultListener(permissionListener)
         renderApps()
+        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            Shizuku.requestPermission(requestCode)
+        }
     }
 
     override fun onDestroy() {
