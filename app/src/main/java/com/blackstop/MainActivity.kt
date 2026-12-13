@@ -90,6 +90,9 @@ class MainActivity : Activity() {
         root.addView(keyboard, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         showAppsFor(null)
+        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            Shizuku.requestPermission(permissionRequestCode)
+        }
     }
 
     private fun showAppsFor(key: Char?) {
@@ -181,10 +184,7 @@ class MainActivity : Activity() {
             .toSet()
 
     private fun stopApp(item: AppItem) {
-        if (!Shizuku.pingBinder()) {
-            if (Shizuku.isPreV11()) return
-            return
-        }
+        if (!Shizuku.pingBinder()) return
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             Shizuku.requestPermission(permissionRequestCode)
             return
