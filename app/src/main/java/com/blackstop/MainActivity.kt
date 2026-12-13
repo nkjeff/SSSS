@@ -36,6 +36,7 @@ class MainActivity : Activity() {
 
     private lateinit var appRow: LinearLayout
     private var stopService: IStopService? = null
+    private var pendingStopPackage: String? = null
     private val userServiceArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(this, StopService::class.java))
             .daemon(false)
@@ -46,6 +47,10 @@ class MainActivity : Activity() {
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             stopService = IStopService.Stub.asInterface(service)
+            pendingStopPackage?.let { pkg ->
+                runCatching { stopService?.stopPackage(pkg) }
+                pendingStopPackage = null
+            }
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             stopService = null
@@ -219,6 +224,7 @@ class MainActivity : Activity() {
                 }.getOrDefault(false)
             } ?: return
         if (stopService == null) {
+            pendingStopPackage = pkg
             bindStopService()
             return
         }
