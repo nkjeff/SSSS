@@ -1,21 +1,24 @@
 package com.blackstop
 
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
+import android.os.RemoteException
 
-class StopService : Service() {
-    private val binder = object : IStopService.Stub() {
-        override fun stopPackage(packageName: String): Boolean {
-            if (!packageName.matches(Regex("[A-Za-z0-9_.]+"))) return false
-            return try {
-                val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", "am force-stop --user 0 $packageName"))
-                process.waitFor() == 0
-            } catch (_: Exception) {
-                false
-            }
+class StopService : IStopService.Stub() {
+    override fun stopPackage(packageName: String): Boolean {
+        if (!packageName.matches(Regex("[A-Za-z0-9_.]+"))) return false
+
+        return try {
+            val process = Runtime.getRuntime().exec(
+                arrayOf("sh", "-c", "am force-stop --user current $packageName")
+            )
+            val exitCode = process.waitFor()
+            exitCode == 0
+        } catch (_: Exception) {
+            false
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    @Throws(RemoteException::class)
+    override fun destroy() {
+        System.exit(0)
+    }
 }

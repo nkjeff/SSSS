@@ -1,24 +1,39 @@
-name: Build APK
+name: Build ARM64 APK
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - name: Build ARM64 APK
-        run: gradle --no-daemon assembleDebug
+          gradle-version: "8.9"
+
+      - name: Clean and build ARM64 APK
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK artifact
+        run: |
+          APK="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK"
+          ls -lh "$APK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: BlackStop-arm64-debug
